@@ -1,6 +1,6 @@
 # mai-drugs
 
-Skill `mai-drugs`: gestisce le richieste di farmaci al medico di base. Scrive l'email per ricette e rinnovi e tiene traccia delle scorte dai ritiri.
+Skill `mai-drugs`: gestisce le richieste di farmaci al medico di base. Calcola quando finiscono le scorte e invia da sola la richiesta di ricetta al medico (email, SMS o WhatsApp) qualche giorno lavorativo prima; tiene traccia delle scorte dai ritiri.
 
 Il repo è la skill: `SKILL.md` sta nella radice.
 
@@ -8,13 +8,14 @@ Il repo è la skill: `SKILL.md` sta nella radice.
 
 Si parla in chat, senza comandi:
 
-- "Devo chiedere la ricetta" → bozza dell'email al medico (non invia nulla)
-- "Ho ritirato 2 scatole di X" → aggiorna le scorte e ricalcola la fine scorta
+- "Mi restano 12 compresse di X" → calcola fine scorta e data di invio, e programma la richiesta al medico
+- "Devo chiedere la ricetta adesso" → invia subito la richiesta al medico
+- "Ho ritirato 2 scatole di X" → aggiorna le scorte, ricalcola fine scorta e data di invio
 - "Quando finiscono le medicine?" → risposta in una riga
 
 Rete di sicurezza: prima di programmare l'invio la skill verifica che il canale funzioni (login valido), lo ricontrolla il giorno prima, dopo l'invio verifica che il messaggio sia davvero partito e, se qualcosa fallisce, avvisa su un canale diverso da quello del medico. Al momento della programmazione crea anche promemoria (es. calendario) che scattano da soli anche se l'agente non gira: se l'invio va a buon fine vengono chiusi, altrimenti sono l'allarme.
 
-Alla prima volta la skill chiede lingua, tono, medico e farmaci. Profilo e scorte vengono salvati in `dati/`, che git ignora: i dati personali non finiscono nel repo.
+Alla prima volta la skill chiede lingua, tono, medico, canale e recapito, anticipo dell'invio, farmaci e canale per gli avvisi. Profilo e scorte vengono salvati in `dati/`, che git ignora: i dati personali non finiscono nel repo.
 
 ## Backlog
 
