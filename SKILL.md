@@ -16,6 +16,8 @@ Be honest about the outcome:
 - Say "sent" only after the sending tool confirmed it. Then report in one line: channel, recipient, date and time.
 - If no tool is available for the saved channel, or the send fails, **do not claim it was sent**. Say what is missing or what failed, show the message and the recipient so the user can send it by hand, and log nothing as sent.
 
+**Silence is never good news.** A scheduled send runs when the user is not watching: if it fails (expired login or session, revoked token, disconnected connector, full quota), the user must learn it the same day, not when the pills run out. The [Safety net](#safety-net) section is mandatory, not optional.
+
 ## How the user talks to the skill
 
 Plain chat, no commands. Examples:
@@ -48,6 +50,9 @@ If `dati/profilo.md` does not exist, ask the user these questions (with `AskUser
 8. Regular medicines: name, dosage, units per day, units per box.
 9. **Send time** of day (default 09:00).
 10. **Sending**: send automatically on the send date (default), or show the message and ask for confirmation first.
+11. **Alert channel for the user**: where the skill warns the user if something goes wrong. It must **not depend on the same login as the doctor channel** (if the email to the doctor fails because the Google session expired, an alert sent through the same Gmail would fail too). Offer what the agent can actually reach: a calendar reminder created in advance (default, see Safety net), a push notification, an SMS / WhatsApp to the user's own number. Save the channel and the user's contact.
+
+If `dati/profilo.md` exists but lacks an item added later (e.g. the alert channel), ask only that item on the next use and save it.
 
 Save the answers, then continue with the request. Never leave an unanswered item silently out of the message: if something is missing, ask.
 
@@ -58,14 +63,54 @@ Save the answers, then continue with the request. Never leave an unanswered item
 3. Compute the run-out date: units left ÷ units per day, counted from today.
 4. Compute the **send date**: run-out date minus the advance from the profile, counting working days (weekends and holidays the user mentions do not count). The send time is the one in the profile (default 09:00). If the doctor's turnaround leaves no margin, say so and suggest an earlier send date.
 5. Check the "Requests sent" table in `dati/scorte.md`: if a request for the same medicines is already sent or scheduled and no pickup has been logged since, tell the user and ask before creating another.
-6. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date).
-7. If the send date is today or already passed, send now, marked urgent, and say so in one line.
-8. If the profile says "confirm first", show the message and ask for a yes at the moment of sending, not only at scheduling.
-9. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date]". Add a line only if data was missing or the advance leaves no margin.
+6. Run the **pre-flight check** (see Safety net). If it fails, stop here: tell the user now what is broken and how to fix it (e.g. "the Gmail login has expired: reconnect it"), and schedule nothing as if it were fine.
+7. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date). Then set up the **health check** and the **backstop reminders** (see Safety net) and record their ids in the same row.
+8. If the send date is today or already passed, send now, marked urgent, and say so in one line.
+9. If the profile says "confirm first", show the message and ask for a yes at the moment of sending, not only at scheduling.
+10. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date], checks active". Add a line only if data was missing, the advance leaves no margin, or a safety-net piece could not be set up (say which one).
 
 If no scheduling tool is available, **do not pretend**: say that the send cannot be scheduled here, give the send date, and offer to send now or to remind the user on that date if a reminder tool exists.
 
-When a scheduled send fires, send the message with the available tool and report as described above: "sent" only after the tool confirmed. Move the row from "Scheduled sends" to "Requests sent" with the real date and time. If the send fails, tell the user at once.
+When a scheduled send fires, follow **At send time** in the Safety net.
+
+## Safety net
+
+Five layers. Each one catches what the previous one missed. Log every check and every alert in "Alerts and checks" in `dati/scorte.md`.
+
+### 1. Pre-flight check (when scheduling, and on every use)
+
+Before scheduling, prove the sending tool works **now** with a harmless authenticated call that sends nothing: e.g. read the mailbox profile, list labels or drafts, `gcloud auth print-access-token`, the messaging tool's status call. If the call fails or asks to log in again, the channel is broken: say so in one line with the fix, and do not report the send as scheduled until it passes.
+
+Also check, when the tool exposes it, **when the login expires**. If it expires before the send date, say so now and ask the user to renew it or to pick an earlier send date.
+
+### 2. Health check (the working day before the send)
+
+Schedule a second job one working day before the send date, at the send time. It repeats the pre-flight check. If it fails, it alerts the user on the **alert channel** right away: "Tomorrow the request to [doctor] for [medicines] will fail: [reason]. Fix it today: [how]". The user then has a full day to reconnect.
+
+### 3. At send time
+
+1. Run the pre-flight check again.
+2. Send.
+3. **Verify** the message actually left: read it back from the Sent folder / message history (search by recipient and subject). A tool returning "ok" is not enough on its own.
+4. If sending or verifying fails: retry up to 3 times, 20 minutes apart. If it still fails, alert the user on the alert channel with the reason, the full message and the recipient, so they can send it by hand. Mark the row as `FAILED` in "Scheduled sends" (keep it there, do not move it).
+5. Only if verified: move the row to "Requests sent" with the real date and time, and close the backstop reminder of layer 4 (delete it or mark it done).
+
+### 4. Backstop reminders (independent of the agent)
+
+Layers 1–3 need the agent and its logins to work on the day. Layer 4 does not. **At scheduling time**, while the logins are known to work, create on the user's alert channel reminders that fire on their own, even if the agent never runs again (e.g. calendar events with a notification, scheduled messages to the user):
+
+- **Send-day reminder**, send date + 2 hours: "Check: the request to [doctor] for [medicines] should have left at [time]. If you got no confirmation, send it by hand to [recipient]:" followed by the full message. When the send is verified (layer 3), close this reminder; if it is still open, it fires — and that is the alarm.
+- **Last-useful-day reminder**, run-out date minus the doctor's turnaround: "Last useful day to get the prescription for [medicines] before running out on [date]. If you have not received it, call the doctor." Close it only when a pickup is logged.
+
+If no tool can create a reminder that fires without the agent, say so plainly when scheduling: the user then knows the safety net has a hole.
+
+### 5. Watchdog on every use
+
+Every time the skill is used, for whatever reason, first read "Scheduled sends" and "Requests sent":
+
+- a send whose date and time are past and that is not in "Requests sent", or is marked `FAILED` → warn first, before anything else, and offer to send now;
+- a request sent more than the doctor's turnaround ago with no pickup logged → ask whether the prescription arrived;
+- a run-out date within the doctor's turnaround with no request sent → urgent warning.
 
 ### Email structure (channel: email)
 
