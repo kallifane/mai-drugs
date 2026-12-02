@@ -36,6 +36,12 @@ Personal data is never stored in this skill's shared files. It lives in the `dat
 
 If `dati/` or a file in it is missing, create it from the example. Read both files on every use. Never delete history rows: append, don't overwrite.
 
+Editing the data files:
+
+- Tables start with the header only, no empty placeholder rows. Add a row by inserting it after the last line of that section's table, locating the place by the section heading (e.g. `## Storico ritiri`), never by an empty or repeated row: rows like `| | | |` appear several times and an edit anchored on them fails or hits the wrong table. If an older file still has empty placeholder rows, replace them with the first real row, anchoring on the heading and the header line above them.
+- To change an existing row, anchor on text unique to that row (date + medicine).
+- After every write, **re-read the file and check the change is there**. Say "updated" only after that check. If the edit tool refused or the change is missing, say so, retry with a unique anchor, and never report a change that did not happen.
+
 ### First use (onboarding)
 
 If `dati/profilo.md` does not exist, ask the user these questions (with `AskUserQuestion` when available, otherwise in chat), then save the answers:
