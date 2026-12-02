@@ -21,4 +21,3 @@ Created by the skill on first use as `dati/profilo.md`. Edit freely.
 
 | Medicine | Dosage | Units per day | Units per box |
 |---|---|---|---|
-| | | | |
