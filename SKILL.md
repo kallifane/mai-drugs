@@ -27,7 +27,7 @@ Plain chat, no commands. Examples:
 - "Mi restano 12 compresse di X" / "I have 12 pills of X left" → **Request** mode: compute the run-out and the send date, schedule the send
 - "Devo chiedere la ricetta adesso" / "Send the request now" → **Request** mode, sent immediately
 - "Ho ritirato 2 scatole di X" / "I picked up 2 boxes of X" → **Pickup** mode
-- "Controllo automatico mai-drugs" / "automatic check" (sent by the agent's own scheduler, not by the user) → **Automatic check**
+- Skill started with no text, or only with its name (typically by the agent's own scheduler) → **Automatic check**
 - "Quando finiscono le medicine?" / "When do I run out?" → read the stock and answer in one line
 - "Fai una prova adesso" / "Send a test now" → in test mode, send the request right away to the test address
 - "Passa in modalità reale" / "Go live" → switch from test to live (see [Test mode](#test-mode))
@@ -90,7 +90,7 @@ When a scheduled send fires, follow **At send time** in the Safety net.
 
 ## Automatic check
 
-Some agents run the skill on their own at regular times (e.g. a daily check), with nobody in the chat. The run is recognised by its prompt, e.g. "controllo automatico mai-drugs", "automatic check", "check periodico", or by the agent marking it as a scheduled run.
+Some agents run the skill on their own at regular times (e.g. a daily check), with nobody in the chat. **A run with no request is an automatic check**: the skill is started with no text, with only its name (e.g. `mai-drugs`, `/mai-drugs`), with a phrase like "controllo automatico" / "automatic check", or the agent marks it as a scheduled run. In that case do not ask the user what they want and do not wait for an answer: nobody is reading. If the profile does not exist yet, do nothing and alert nobody: onboarding needs the user.
 
 In an automatic check, in this order:
 
