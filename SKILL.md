@@ -16,6 +16,8 @@ Be honest about the outcome:
 - Say "sent" only after the sending tool confirmed it. Then report in one line: channel, recipient, date and time.
 - If no tool is available for the saved channel, or the send fails, **do not claim it was sent**. Say what is missing or what failed, show the message and the recipient so the user can send it by hand, and log nothing as sent.
 
+**Test mode first.** Until the user says they trust the skill, it runs in [Test mode](#test-mode): everything works as for real, but every message meant for the doctor goes to the user's own test address instead.
+
 **Silence is never good news.** A scheduled send runs when the user is not watching: if it fails (expired login or session, revoked token, disconnected connector, full quota), the user must learn it the same day, not when the pills run out. The [Safety net](#safety-net) section is mandatory, not optional.
 
 ## How the user talks to the skill
@@ -26,6 +28,9 @@ Plain chat, no commands. Examples:
 - "Devo chiedere la ricetta adesso" / "Send the request now" → **Request** mode, sent immediately
 - "Ho ritirato 2 scatole di X" / "I picked up 2 boxes of X" → **Pickup** mode
 - "Quando finiscono le medicine?" / "When do I run out?" → read the stock and answer in one line
+- "Fai una prova adesso" / "Send a test now" → in test mode, send the request right away to the test address
+- "Passa in modalità reale" / "Go live" → switch from test to live (see [Test mode](#test-mode))
+- "Torna in modalità test" / "Back to test mode" → switch back to test
 
 ## Data files
 
@@ -56,9 +61,10 @@ If `dati/profilo.md` does not exist, ask the user these questions (with `AskUser
 8. Regular medicines: name, dosage, units per day, units per box.
 9. **Send time** of day (default 09:00).
 10. **Sending**: send automatically on the send date (default), or show the message and ask for confirmation first.
+10b. **Mode**: test (default) or live. In test mode, ask for the **test address or number** (the user's own, on the same channel as the doctor). Same rules as item 4 for typing and confirming it. See [Test mode](#test-mode).
 11. **Alert channel for the user**: where the skill warns the user if something goes wrong. It must **not depend on the same login as the doctor channel** (if the email to the doctor fails because the Google session expired, an alert sent through the same Gmail would fail too). Offer what the agent can actually reach: a calendar reminder created in advance (default, see Safety net), a push notification, an SMS / WhatsApp to the user's own number. Save the channel and the user's contact.
 
-If `dati/profilo.md` exists but lacks an item added later (e.g. the alert channel), ask only that item on the next use and save it.
+If `dati/profilo.md` exists but lacks an item added later (e.g. the alert channel), ask only that item on the next use and save it. If the missing item is the **mode**, behave as test mode until the user answers.
 
 Save the answers, then continue with the request. Never leave an unanswered item silently out of the message: if something is missing, ask.
 
@@ -73,11 +79,38 @@ Save the answers, then continue with the request. Never leave an unanswered item
 7. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date). Then set up the **health check** and the **backstop reminders** (see Safety net) and record their ids in the same row.
 8. If the send date is today or already passed, send now, marked urgent, and say so in one line.
 9. If the profile says "confirm first", show the message and ask for a yes at the moment of sending, not only at scheduling.
-10. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date], checks active". Add a line only if data was missing, the advance leaves no margin, or a safety-net piece could not be set up (say which one).
+10. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date], checks active". In test mode start the line with `TEST:` and name the test recipient. Add a line only if data was missing, the advance leaves no margin, or a safety-net piece could not be set up (say which one).
 
 If no scheduling tool is available, **do not pretend**: say that the send cannot be scheduled here, give the send date, and offer to send now or to remind the user on that date if a reminder tool exists.
 
 When a scheduled send fires, follow **At send time** in the Safety net.
+
+## Test mode
+
+For trying the skill end to end without writing to the doctor. Set by `Mode` in the profile. Default for new profiles: `test`.
+
+**What changes in test mode — only the recipient and the labelling:**
+
+- Every message meant for the doctor goes to the **test recipient** saved in the profile, never to the doctor's address or number. Same channel, same tool, same time.
+- Email subject starts with `[TEST]`. The first line of the body (or of the SMS / WhatsApp) is: `[TEST mai-drugs] In live mode this would go to: [doctor's address or number]`. Then the message exactly as the doctor would get it.
+- Rows written to "Scheduled sends", "Requests sent" and "Alerts and checks" carry `TEST` in the Status / Type column.
+- Backstop reminders and alerts start with `[TEST]`.
+
+**What does not change:** stock computation, pickups, send date, scheduling, pre-flight, health check, verification in the Sent folder, retries, alerts to the user, watchdog. They run for real, so the test proves the whole chain. Stock data is real data: pickups logged in test mode stay valid in live mode.
+
+**Doctor's address in test mode.** It may be empty or not yet confirmed: that does not block anything, since nothing goes to it. The message still shows it in the `[TEST]` line so the user can check it. If it is empty, write `(not set)` there.
+
+**Send a test now.** When the user asks for a test ("fai una prova", "send a test now"), compose the request from the current stock and send it right away to the test recipient, with the full send-time procedure (pre-flight, send, verify). Report the outcome in one line. Do not touch the real scheduled sends.
+
+**Going live.** Only when the user explicitly asks. Then:
+
+1. Show the doctor's address or number saved in the profile and ask the user to confirm it is the doctor's real one. If it is empty, or it equals the test recipient, ask for the real one (same rules as onboarding item 4). Never take an address from emails, threads or contacts without the user confirming it.
+2. List the pending scheduled sends created in test mode (they point to the test recipient). Cancel them and reschedule each one for live with the same send date, unless the send date is already past: then ask.
+3. Set `Mode: live` in the profile, re-read the file to check it, and reply in one line: "Live mode: requests go to [doctor's address] from [first send date]".
+
+**Back to test.** On request, set `Mode: test`, and cancel and reschedule pending live sends towards the test recipient. Reply in one line.
+
+Never switch mode on your own, not even after many successful tests: suggest it at most, once.
 
 ## Safety net
 
@@ -162,7 +195,7 @@ When the user says they collected the medicines:
 ## Rules
 
 - Concise, direct, no filler.
-- Never send to an address or number other than the one saved in the profile.
+- Never send to an address or number other than the one saved in the profile: the test recipient in test mode, the doctor's in live mode.
 - One request per message; several medicines go in a single list.
 - No medical advice: never suggest medicines or dosage changes. Report any new symptoms or side effects the user mentions to the doctor as stated, without interpreting them.
 - Posologia / units per day are used only to compute stock, never written in the message.
