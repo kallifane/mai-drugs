@@ -12,6 +12,7 @@ Si parla in chat, senza comandi:
 - "Devo chiedere la ricetta adesso" → invia subito la richiesta al medico
 - "Ho ritirato 2 scatole di X" → aggiorna le scorte, ricalcola fine scorta e data di invio
 - "Quando finiscono le medicine?" → risposta in una riga
+- Avvio senza testo (o solo col nome della skill) → controllo automatico, lanciato dal controllo periodico dell'agente (es. una volta al giorno): invia le richieste arrivate alla data di invio e avvisa se qualcosa non va. Se l'agente non sa programmare un invio a una data precisa, basta questo controllo
 - "Fai una prova adesso" → in modalità test, invia subito la richiesta al tuo indirizzo di prova
 - "Passa in modalità reale" / "Torna in modalità test" → cambia modalità
 

@@ -27,6 +27,7 @@ Plain chat, no commands. Examples:
 - "Mi restano 12 compresse di X" / "I have 12 pills of X left" → **Request** mode: compute the run-out and the send date, schedule the send
 - "Devo chiedere la ricetta adesso" / "Send the request now" → **Request** mode, sent immediately
 - "Ho ritirato 2 scatole di X" / "I picked up 2 boxes of X" → **Pickup** mode
+- Skill started with no text, or only with its name (typically by the agent's own scheduler) → **Automatic check**
 - "Quando finiscono le medicine?" / "When do I run out?" → read the stock and answer in one line
 - "Fai una prova adesso" / "Send a test now" → in test mode, send the request right away to the test address
 - "Passa in modalità reale" / "Go live" → switch from test to live (see [Test mode](#test-mode))
@@ -81,9 +82,25 @@ Save the answers, then continue with the request. Never leave an unanswered item
 9. If the profile says "confirm first", show the message and ask for a yes at the moment of sending, not only at scheduling.
 10. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date], checks active". In test mode start the line with `TEST:` and name the test recipient. Add a line only if data was missing, the advance leaves no margin, or a safety-net piece could not be set up (say which one).
 
-If no scheduling tool is available, **do not pretend**: say that the send cannot be scheduled here, give the send date, and offer to send now or to remind the user on that date if a reminder tool exists.
+If there is no scheduling tool but the skill runs on an [automatic check](#automatic-check), that is enough: record the send in "Scheduled sends" with job id `automatic check` and status `pending`. It goes out at the first automatic check on or after the send date. Reply: "Will go out at the automatic check of [send date] on [channel] to [recipient], stock runs out [date]". Do not say "nothing scheduled".
+
+Only if there is neither a scheduling tool nor an automatic check, **do not pretend**: say that the send cannot be scheduled here, give the send date, and offer to send now or to remind the user on that date if a reminder tool exists.
 
 When a scheduled send fires, follow **At send time** in the Safety net.
+
+## Automatic check
+
+Some agents run the skill on their own at regular times (e.g. a daily check), with nobody in the chat. **A run with no request is an automatic check**: the skill is started with no text, with only its name (e.g. `mai-drugs`, `/mai-drugs`), with a phrase like "controllo automatico" / "automatic check", or the agent marks it as a scheduled run. In that case do not ask the user what they want and do not wait for an answer: nobody is reading. If the profile does not exist yet, do nothing and alert nobody: onboarding needs the user.
+
+In an automatic check, in this order:
+
+1. **Pre-flight** on the sending tool (Safety net, layer 1). Log it.
+2. **Due sends**: for every row in "Scheduled sends" that is `pending` or `FAILED` with send date today or earlier and not in "Requests sent", follow **At send time** (layer 3): send, verify, move the row. Do it even if the send time of day has not come yet: with a check that runs once a day, waiting would mean sending a day late. Mark it urgent if the send date is already past. If the profile says "confirm first", do not send: alert the user on the alert channel with the message and ask for the yes.
+3. **Health check**: if a send is due on the next working day and the pre-flight failed, alert the user on the alert channel today (layer 2).
+4. **Watchdog** (layer 5): requests with no pickup after the turnaround, run-out within the turnaround with no request → alert the user on the alert channel, since nobody is reading the chat.
+5. If nothing is due and nothing is wrong, do nothing and send no message. Log one line in "Alerts and checks".
+
+Test mode applies as usual: due sends go to the test recipient.
 
 ## Test mode
 
@@ -147,7 +164,7 @@ If no tool can create a reminder that fires without the agent, say so plainly wh
 
 Every time the skill is used, for whatever reason, first read "Scheduled sends" and "Requests sent":
 
-- a send whose date and time are past and that is not in "Requests sent", or is marked `FAILED` → warn first, before anything else, and offer to send now;
+- a send whose date and time are past and that is not in "Requests sent", or is marked `FAILED` → warn first, before anything else, and offer to send now (in an automatic check: send it, see [Automatic check](#automatic-check));
 - a request sent more than the doctor's turnaround ago with no pickup logged → ask whether the prescription arrived;
 - a run-out date within the doctor's turnaround with no request sent → urgent warning.
 
