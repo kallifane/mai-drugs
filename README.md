@@ -12,6 +12,10 @@ Si parla in chat, senza comandi:
 - "Devo chiedere la ricetta adesso" → invia subito la richiesta al medico
 - "Ho ritirato 2 scatole di X" → aggiorna le scorte, ricalcola fine scorta e data di invio
 - "Quando finiscono le medicine?" → risposta in una riga
+- "Fai una prova adesso" → in modalità test, invia subito la richiesta al tuo indirizzo di prova
+- "Passa in modalità reale" / "Torna in modalità test" → cambia modalità
+
+Modalità test (predefinita): tutto funziona come per davvero (calcoli, programmazione, controlli, verifica dell'invio, avvisi), ma i messaggi destinati al medico arrivano al tuo indirizzo di prova, con `[TEST]` nell'oggetto e l'indicazione del destinatario reale. Si passa al medico solo quando lo chiedi tu, dopo aver confermato il suo indirizzo; gli invii già programmati vengono riprogrammati verso di lui.
 
 Rete di sicurezza: prima di programmare l'invio la skill verifica che il canale funzioni (login valido), lo ricontrolla il giorno prima, dopo l'invio verifica che il messaggio sia davvero partito e, se qualcosa fallisce, avvisa su un canale diverso da quello del medico. Al momento della programmazione crea anche promemoria (es. calendario) che scattano da soli anche se l'agente non gira: se l'invio va a buon fine vengono chiusi, altrimenti sono l'allarme.
 

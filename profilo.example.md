@@ -14,6 +14,8 @@ Created by the skill on first use as `dati/profilo.md`. Edit freely.
 - How to receive the prescription (email, SMS, pick-up at the office):
 - Send time of day (default: 09:00):
 - Sending (automatic / confirm first; default: automatic):
+- Mode (test / live; default: test):
+- Test recipient: the user's own email address or phone number, same channel as the doctor (used only in test mode):
 - Alert channel for the user, independent of the doctor channel (calendar reminder / push / SMS / WhatsApp; default: calendar reminder):
 - User's contact for alerts (calendar, phone number):
 
