@@ -75,9 +75,9 @@ Save the answers, then continue with the request. Never leave an unanswered item
 2. If a required datum is missing (medicine name, dosage, units left), ask. Never invent names, dosages or quantities.
 3. Compute the run-out date: units left ÷ units per day, counted from today.
 4. Compute the **send date**: run-out date minus the advance from the profile, counting working days (weekends and holidays the user mentions do not count). The send time is the one in the profile (default 09:00). If the doctor's turnaround leaves no margin, say so and suggest an earlier send date.
-5. Check the "Requests sent" table in `dati/scorte.md`: if a request for the same medicines is already sent or scheduled and no pickup has been logged since, tell the user and ask before creating another.
+5. Check "Scheduled sends" and "Requests sent" in `dati/scorte.md`: if a request for any of the same medicines is already sent or scheduled and no pickup has been logged since, tell the user and ask before creating another for that medicine. Then apply [Grouping](#grouping): it may change the send date and the list of medicines used in the next steps.
 6. Run the **pre-flight check** (see Safety net). If it fails, stop here: tell the user now what is broken and how to fix it (e.g. "the Gmail login has expired: reconnect it"), and schedule nothing as if it were fine.
-7. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date). Then set up the **health check** and the **backstop reminders** (see Safety net) and record their ids in the same row.
+7. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date of each). Then set up the **health check** and the **backstop reminders** (see Safety net) and record their ids in the same row.
 8. If the send date is today or already passed, send now, marked urgent, and say so in one line.
 9. If the profile says "confirm first", show the message and ask for a yes at the moment of sending, not only at scheduling.
 10. Reply in one line: "Scheduled for [date, time] on [channel] to [recipient], stock runs out [date], checks active". In test mode start the line with `TEST:` and name the test recipient. Add a line only if data was missing, the advance leaves no margin, or a safety-net piece could not be set up (say which one).
@@ -88,6 +88,17 @@ Only if there is neither a scheduling tool nor an automatic check, **do not pret
 
 When a scheduled send fires, follow **At send time** in the Safety net.
 
+## Grouping
+
+The doctor gets **one message for all the medicines due close together**, never one per medicine.
+
+- **What goes together**: all requests not sent yet whose send dates are the same or at most **one working day** after the earliest one (a Friday and the following Monday go together). Count from the earliest date of the group, not from one medicine to the next: due Monday, Tuesday and Wednesday means Monday + Tuesday in one message, Wednesday in the next.
+- **When it leaves**: on the **earliest** send date of the group. Later medicines are brought forward; no medicine is ever delayed to wait for another.
+- **When to apply it**: every time a send is scheduled or rescheduled (new request, pickup, change of mode), and again right before every send, including "send now" and the automatic check. Look at all the rows still to be sent in "Scheduled sends", not just the medicine the user is talking about.
+- **When scheduling**: keep one row per group in "Scheduled sends", with all its medicines and the run-out date of each. Create the new job, health check and reminders for the whole group first, then cancel the ones of the rows it replaces and mark those rows `merged`. The last-useful-day reminder uses the earliest run-out date of the group.
+- **When sending**: if separate rows fall in the same group, send one message with all their medicines. Once verified, write one row in "Requests sent" and close the jobs, health checks and send-day reminders of every row included, so nothing goes out twice. If the send fails, mark every row included as `FAILED`.
+- Tell the user, in the same one-line reply, which medicines go together and which were brought forward.
+
 ## Automatic check
 
 Some agents run the skill on their own at regular times (e.g. a daily check), with nobody in the chat. **A run with no request is an automatic check**: the skill is started with no text, with only its name (e.g. `mai-drugs`, `/mai-drugs`), with a phrase like "controllo automatico" / "automatic check", or the agent marks it as a scheduled run. In that case do not ask the user what they want and do not wait for an answer: nobody is reading. If the profile does not exist yet, do nothing and alert nobody: onboarding needs the user.
@@ -95,7 +106,7 @@ Some agents run the skill on their own at regular times (e.g. a daily check), wi
 In an automatic check, in this order:
 
 1. **Pre-flight** on the sending tool (Safety net, layer 1). Log it.
-2. **Due sends**: for every row in "Scheduled sends" that is `pending` or `FAILED` with send date today or earlier and not in "Requests sent", follow **At send time** (layer 3): send, verify, move the row. Do it even if the send time of day has not come yet: with a check that runs once a day, waiting would mean sending a day late. Mark it urgent if the send date is already past. If the profile says "confirm first", do not send: alert the user on the alert channel with the message and ask for the yes.
+2. **Due sends**: collect every row in "Scheduled sends" that is `pending` or `FAILED` with send date today or earlier and not in "Requests sent". If there is at least one, add the `pending` rows due on the next working day and send them all in **one message** (see [Grouping](#grouping)), following **At send time** (layer 3): send, verify, move the rows. Never send one message per row. Do it even if the send time of day has not come yet: with a check that runs once a day, waiting would mean sending a day late. Mark it urgent if any of the send dates is already past. If the profile says "confirm first", do not send: alert the user on the alert channel with the message and ask for the yes.
 3. **Health check**: if a send is due on the next working day and the pre-flight failed, alert the user on the alert channel today (layer 2).
 4. **Watchdog** (layer 5): requests with no pickup after the turnaround, run-out within the turnaround with no request → alert the user on the alert channel, since nobody is reading the chat.
 5. If nothing is due and nothing is wrong, do nothing and send no message. Log one line in "Alerts and checks".
@@ -122,7 +133,7 @@ For trying the skill end to end without writing to the doctor. Set by `Mode` in 
 **Going live.** Only when the user explicitly asks. Then:
 
 1. Show the doctor's address or number saved in the profile and ask the user to confirm it is the doctor's real one. If it is empty, or it equals the test recipient, ask for the real one (same rules as onboarding item 4). Never take an address from emails, threads or contacts without the user confirming it.
-2. List the pending scheduled sends created in test mode (they point to the test recipient). Cancel them and reschedule each one for live with the same send date, unless the send date is already past: then ask.
+2. List the pending scheduled sends created in test mode (they point to the test recipient). Cancel them and reschedule them for live with the same send dates (applying [Grouping](#grouping)), unless the send date is already past: then ask.
 3. Set `Mode: live` in the profile, re-read the file to check it, and reply in one line: "Live mode: requests go to [doctor's address] from [first send date]".
 
 **Back to test.** On request, set `Mode: test`, and cancel and reschedule pending live sends towards the test recipient. Reply in one line.
@@ -175,7 +186,7 @@ Every time the skill is used, for whatever reason, first read "Scheduled sends" 
 - **Body** (3–5 lines):
   - who you are and what you ask (renewal / new prescription);
   - bulleted list of medicines with **name and dosage only** (the doctor already knows the schedule);
-  - when the stock runs out;
+  - when the stock runs out: one date if it is the same for all, otherwise the date next to each medicine;
   - how to receive the prescription, if set in the profile.
 - **Closing**: thanks and full name.
 
@@ -206,13 +217,13 @@ When the user says they collected the medicines:
 
 1. Ask (if not stated) how many boxes of each medicine the doctor gave and the pickup date.
 2. Update `dati/scorte.md`: add boxes × units per box to the units left, and append a row to the pickup history.
-3. Recompute the run-out date and the send date. Cancel any scheduled send still pending for those medicines (they are no longer needed) and schedule the new one as in Request mode.
+3. Recompute the run-out date and the send date. Take those medicines out of any scheduled send still pending: if the send has no other medicines, cancel it; if it has others, **keep it for them**, updating message, date, job and reminders. If a medicine left in an already sent request has not been picked up, keep a last-useful-day reminder for it. Then schedule the new send as in Request mode, [Grouping](#grouping) included.
 4. Reply in one line with the new run-out date and the new send date.
 
 ## Rules
 
 - Concise, direct, no filler.
 - Never send to an address or number other than the one saved in the profile: the test recipient in test mode, the doctor's in live mode.
-- One request per message; several medicines go in a single list.
+- One message for all the medicines due within one working day of each other, in a single list (see [Grouping](#grouping)).
 - No medical advice: never suggest medicines or dosage changes. Report any new symptoms or side effects the user mentions to the doctor as stated, without interpreting them.
 - Posologia / units per day are used only to compute stock, never written in the message.

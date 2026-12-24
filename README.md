@@ -16,6 +16,8 @@ Si parla in chat, senza comandi:
 - "Fai una prova adesso" → in modalità test, invia subito la richiesta al tuo indirizzo di prova
 - "Passa in modalità reale" / "Torna in modalità test" → cambia modalità
 
+Una sola email per i farmaci vicini: le richieste con data di invio uguale o distante al massimo un giorno lavorativo partono insieme, alla data più vicina. Nessun farmaco viene ritardato per aspettarne un altro.
+
 Modalità test (predefinita): tutto funziona come per davvero (calcoli, programmazione, controlli, verifica dell'invio, avvisi), ma i messaggi destinati al medico arrivano al tuo indirizzo di prova, con `[TEST]` nell'oggetto e l'indicazione del destinatario reale. Si passa al medico solo quando lo chiedi tu, dopo aver confermato il suo indirizzo; gli invii già programmati vengono riprogrammati verso di lui.
 
 Rete di sicurezza: prima di programmare l'invio la skill verifica che il canale funzioni (login valido), lo ricontrolla il giorno prima, dopo l'invio verifica che il messaggio sia davvero partito e, se qualcosa fallisce, avvisa su un canale diverso da quello del medico. Al momento della programmazione crea anche promemoria (es. calendario) che scattano da soli anche se l'agente non gira: se l'invio va a buon fine vengono chiusi, altrimenti sono l'allarme.
