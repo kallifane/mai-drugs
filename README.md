@@ -16,6 +16,8 @@ Si parla in chat, senza comandi:
 - "Fai una prova adesso" → in modalità test, invia subito la richiesta al tuo indirizzo di prova
 - "Passa in modalità reale" / "Torna in modalità test" → cambia modalità
 
+Date e scorte le calcola `calcola.py` (solo Python standard), che legge la data dall'orologio di sistema e salta weekend e festività italiane. Al ritiro la skill aggiorna subito le scorte: se non dici quante unità restano, le stima dall'ultimo conteggio e te lo segnala.
+
 Una sola email per i farmaci vicini: le richieste con data di invio uguale o distante al massimo un giorno lavorativo partono insieme, alla data più vicina. Nessun farmaco viene ritardato per aspettarne un altro.
 
 Modalità test (predefinita): tutto funziona come per davvero (calcoli, programmazione, controlli, verifica dell'invio, avvisi), ma i messaggi destinati al medico arrivano al tuo indirizzo di prova, con `[TEST]` nell'oggetto e l'indicazione del destinatario reale. Si passa al medico solo quando lo chiedi tu, dopo aver confermato il suo indirizzo; gli invii già programmati vengono riprogrammati verso di lui.

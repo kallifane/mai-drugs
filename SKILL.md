@@ -48,6 +48,23 @@ Editing the data files:
 - To change an existing row, anchor on text unique to that row (date + medicine).
 - After every write, **re-read the file and check the change is there**. Say "updated" only after that check. If the edit tool refused or the change is missing, say so, retry with a unique anchor, and never report a change that did not happen.
 
+### Dates and stock: always computed, never guessed
+
+**On every use, first read today's date from the system clock**: `python3 calcola.py --today --tz [time zone]`, run from this skill's folder. Never take today's date from the conversation, from memory or from an earlier message: chats stay open for days. If a row in the data files is dated after today, read the clock again before calling the row wrong. If the user says the date is different, read the clock again too.
+
+**Compute every run-out and send date with `calcola.py`**, never in your head:
+
+`python3 calcola.py --units 5 --add 40 --per-day 3 --advance 2 --country IT --tz Europe/Rome`
+
+- `--units`: units left before the pickup. `--as-of YYYY-MM-DD`: the day that count was made, if not today; the script subtracts the doses taken since. `--add`: units just picked up. `--holiday YYYY-MM-DD`: extra closing days the user mentioned (repeatable).
+- Result: `units_left`, `run_out`, `send_date` (always a working day), `send_due` (true = send now), `group_until` (last send date that belongs to the same [group](#grouping)). Copy these values as they are.
+- Time zone and country come from the profile; if missing, infer them from the user's language and phone prefix or address, save them, and do not ask.
+- If Python is not available, get the date with the `date` command, count the working days one by one and check the weekday of the result.
+
+**What a count means.** A number the user gives ("5 left") is what they have **now, today**: save it with today's date. Never ask whether they already took today's or the past days' doses. If the date saved with a count turns out to be wrong, fix the date and recompute; the count stays the same.
+
+Medicines are identified by **name + dosage**: Lyrica 50 and Lyrica 150 are two separate rows. When a row is updated, rewrite it whole: no notes or leftover text inside the cells.
+
 ### First use (onboarding)
 
 If `dati/profilo.md` does not exist, ask the user these questions (with `AskUserQuestion` when available, otherwise in chat), then save the answers:
@@ -73,8 +90,8 @@ Save the answers, then continue with the request. Never leave an unanswered item
 
 1. Work out which medicines are involved and how much stock is left of each (the user gives it, e.g. "12 pills left", or it comes from `dati/scorte.md`). Save it in `dati/scorte.md`.
 2. If a required datum is missing (medicine name, dosage, units left), ask. Never invent names, dosages or quantities.
-3. Compute the run-out date: units left ÷ units per day, counted from today.
-4. Compute the **send date**: run-out date minus the advance from the profile, counting working days (weekends and holidays the user mentions do not count). The send time is the one in the profile (default 09:00). If the doctor's turnaround leaves no margin, say so and suggest an earlier send date.
+3. Compute the run-out date with `calcola.py` (see [Dates and stock](#dates-and-stock-always-computed-never-guessed)).
+4. Take the **send date** from the same result: run-out date minus the advance from the profile, in working days (weekends and holidays do not count). The send time is the one in the profile (default 09:00). If the doctor's turnaround leaves no margin, say so and suggest an earlier send date.
 5. Check "Scheduled sends" and "Requests sent" in `dati/scorte.md`: if a request for any of the same medicines is already sent or scheduled and no pickup has been logged since, tell the user and ask before creating another for that medicine. Then apply [Grouping](#grouping): it may change the send date and the list of medicines used in the next steps.
 6. Run the **pre-flight check** (see Safety net). If it fails, stop here: tell the user now what is broken and how to fix it (e.g. "the Gmail login has expired: reconnect it"), and schedule nothing as if it were fine.
 7. If the send date is in the future: **schedule** the send for that date and time with the scheduling tool the agent has (cron, scheduler, one-off job or reminder with an action). The scheduled job must carry the full message, the channel and the recipient, so it can send without further input. Record it in "Scheduled sends" in `dati/scorte.md` (send date and time, job id, channel, recipient, medicines, run-out date of each). Then set up the **health check** and the **backstop reminders** (see Safety net) and record their ids in the same row.
@@ -215,14 +232,15 @@ Example email (Italian, formal):
 
 When the user says they collected the medicines:
 
-1. Ask (if not stated) how many boxes of each medicine the doctor gave and the pickup date.
-2. Update `dati/scorte.md`: add boxes × units per box to the units left, and append a row to the pickup history.
-3. Recompute the run-out date and the send date. Take those medicines out of any scheduled send still pending: if the send has no other medicines, cancel it; if it has others, **keep it for them**, updating message, date, job and reminders. If a medicine left in an already sent request has not been picked up, keep a last-useful-day reminder for it. Then schedule the new send as in Request mode, [Grouping](#grouping) included.
-4. Reply in one line with the new run-out date and the new send date.
+1. Boxes and medicines come from the message. Pickup date: today unless stated. Ask only if the number of boxes is missing, or if the same medicine exists in more than one dosage and the user did not say which.
+2. **Do not ask how many units are left.** If the user says it, use that number. Otherwise estimate it from the last count in `dati/scorte.md` (`--units` and `--as-of` from that row). Ask only if there is no previous count for that medicine.
+3. Update `dati/scorte.md` **right away**, in the same turn: units left (`--add` = boxes × units per box), updated-on date = today, run-out, send date; append one row per medicine to the pickup history. If the user corrects the units later, update the current row only: do not log the pickup twice.
+4. Take the new run-out date and send date from `calcola.py`. Take those medicines out of any scheduled send still pending: if the send has no other medicines, cancel it; if it has others, **keep it for them**, updating message, date, job and reminders. If a medicine left in an already sent request has not been picked up, keep a last-useful-day reminder for it. Then schedule the new send as in Request mode, [Grouping](#grouping) included.
+5. Reply with one line per medicine: units now, run-out date, date the request will go out. If the count was estimated, add "(estimated: tell me if it is wrong)". No questions, no comments on other rows unless something really is wrong. Example: "Aerius 5 mg: 45 compresse, finisce l'8/1, richiesta il 4/1".
 
 ## Rules
 
-- Concise, direct, no filler.
+- Concise, direct, no filler. At most one question per reply, and only if the work cannot go on without the answer.
 - Never send to an address or number other than the one saved in the profile: the test recipient in test mode, the doctor's in live mode.
 - One message for all the medicines due within one working day of each other, in a single list (see [Grouping](#grouping)).
 - No medical advice: never suggest medicines or dosage changes. Report any new symptoms or side effects the user mentions to the doctor as stated, without interpreting them.
